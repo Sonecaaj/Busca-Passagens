@@ -1,0 +1,188 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rotas Aéreas Alternativas</title>
+<style>
+  *{box-sizing:border-box}
+  body{margin:0;font-family:Segoe UI,Arial,sans-serif;background:#f1f5f9;color:#0f172a}
+  header{background:linear-gradient(135deg,#0f3d6e,#1e78c8);color:#fff;padding:28px 16px;text-align:center}
+  header h1{margin:0 0 6px;font-size:26px}
+  header p{margin:0;opacity:.9;font-size:14px}
+  main{max-width:1000px;margin:-20px auto 40px;padding:0 14px}
+  .card{background:#fff;border-radius:12px;box-shadow:0 2px 10px rgba(0,0,0,.08);padding:18px;margin-bottom:16px}
+  form{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px}
+  label{font-size:12px;font-weight:600;color:#475569;display:block;margin-bottom:4px}
+  input,select{width:100%;padding:10px;border:1px solid #cbd5e1;border-radius:8px;font-size:14px}
+  button{background:#f59e0b;color:#fff;border:0;padding:12px;border-radius:8px;font-weight:700;font-size:15px;cursor:pointer;align-self:end}
+  button:hover{background:#d97706}
+  .aviso{background:#fef3c7;border-left:4px solid #f59e0b;padding:10px 14px;font-size:13px;border-radius:6px}
+  .rota{display:grid;grid-template-columns:1fr auto;gap:10px;border-left:5px solid #94a3b8}
+  .rota.melhor{border-left-color:#16a34a}
+  .rota.intl{border-left-color:#7c3aed}
+  .trajeto{font-size:18px;font-weight:700;margin-bottom:6px}
+  .trajeto span.seta{color:#64748b;margin:0 4px}
+  .meta{font-size:13px;color:#475569;display:flex;flex-wrap:wrap;gap:6px 14px}
+  .tag{display:inline-block;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;margin-right:4px;color:#fff;background:#64748b}
+  .t-verde{background:#16a34a}.t-roxo{background:#7c3aed}.t-azul{background:#0284c7}.t-lar{background:#ea580c}
+  .preco{text-align:right}
+  .preco .v{font-size:24px;font-weight:800;color:#0f3d6e}
+  .preco small{display:block;color:#64748b;font-size:11px}
+  .links{margin-top:8px;display:flex;gap:6px;flex-wrap:wrap}
+  .links a{font-size:12px;text-decoration:none;background:#e0f2fe;color:#075985;padding:5px 10px;border-radius:6px;font-weight:600}
+  .links a:hover{background:#bae6fd}
+  .pernas{font-size:12px;color:#64748b;margin-top:6px}
+  @media(max-width:600px){.rota{grid-template-columns:1fr}.preco{text-align:left}}
+</style>
+</head>
+<body>
+<header>
+  <h1>✈️ Rotas Aéreas Alternativas</h1>
+  <p>Compare voos diretos e combinações com conexões em outros países</p>
+</header>
+<main>
+  <div class="card">
+    <form id="f">
+      <div><label>Origem</label><select id="orig"></select></div>
+      <div><label>Destino</label><select id="dest"></select></div>
+      <div><label>Ida</label><input type="date" id="ida" required></div>
+      <div><label>Volta (opcional)</label><input type="date" id="volta"></div>
+      <div><label>Passageiros</label><input type="number" id="pax" min="1" max="9" value="1"></div>
+      <div><label>Máx. de conexões</label>
+        <select id="max"><option value="0">Somente direto</option><option value="1">Até 1</option><option value="2" selected>Até 2</option></select></div>
+      <div><label>Ordenar por</label>
+        <select id="ord"><option value="preco">Menor preço</option><option value="tempo">Menor duração</option><option value="esc">Menos conexões</option></select></div>
+      <button type="submit">Buscar rotas</button>
+    </form>
+  </div>
+
+  <div class="aviso" id="aviso">
+    <b>Importante:</b> os preços e horários exibidos são <b>estimativas</b> geradas por um modelo de distância e custo de hubs, pois esta página não tem acesso a tarifas em tempo real. Use os botões de cada rota (Google Flights, Skyscanner, Kayak) para ver o preço real. Em conexões internacionais, verifique <b>vistos, trânsito e exigências de entrada</b> e, em bilhetes separados, a <b>bagagem e o tempo mínimo de conexão</b>.
+  </div>
+  <div id="res" style="margin-top:16px"></div>
+</main>
+
+<script>
+// codigo, cidade, pais, lat, lon, indice de custo (menor = mais barato), hub
+const A=[
+["GRU","São Paulo","Brasil",-23.43,-46.47,1.0,1],["GIG","Rio de Janeiro","Brasil",-22.81,-43.25,1.0,1],["BSB","Brasília","Brasil",-15.87,-47.92,1.0,0],
+["CNF","Belo Horizonte","Brasil",-19.62,-43.97,1.0,0],["SSA","Salvador","Brasil",-12.91,-38.33,1.0,0],["REC","Recife","Brasil",-8.13,-34.92,1.0,1],
+["FOR","Fortaleza","Brasil",-3.78,-38.53,0.95,1],["POA","Porto Alegre","Brasil",-29.99,-51.17,1.0,0],["CWB","Curitiba","Brasil",-25.53,-49.18,1.0,0],
+["MAO","Manaus","Brasil",-3.04,-60.05,1.1,0],["BEL","Belém","Brasil",-1.38,-48.48,1.1,0],["VCP","Campinas","Brasil",-23.0,-47.13,0.9,0],
+["EZE","Buenos Aires","Argentina",-34.82,-58.54,1.0,1],["SCL","Santiago","Chile",-33.39,-70.79,0.95,1],["MVD","Montevidéu","Uruguai",-34.84,-56.03,1.0,0],
+["ASU","Assunção","Paraguai",-25.24,-57.52,1.0,0],["LIM","Lima","Peru",-12.02,-77.11,0.95,1],["BOG","Bogotá","Colômbia",4.70,-74.15,0.85,1],
+["PTY","Cidade do Panamá","Panamá",9.07,-79.38,0.85,1],["MEX","Cidade do México","México",19.44,-99.07,0.9,1],["CUN","Cancún","México",21.04,-86.87,0.9,0],
+["MIA","Miami","EUA",25.79,-80.29,0.95,1],["JFK","Nova York","EUA",40.64,-73.78,1.05,1],["ORD","Chicago","EUA",41.97,-87.9,1.0,1],
+["LAX","Los Angeles","EUA",33.94,-118.41,1.05,1],["MCO","Orlando","EUA",28.43,-81.31,0.9,0],["YYZ","Toronto","Canadá",43.68,-79.63,1.05,1],
+["LIS","Lisboa","Portugal",38.78,-9.13,0.8,1],["OPO","Porto","Portugal",41.24,-8.68,0.8,0],["MAD","Madri","Espanha",40.47,-3.56,0.85,1],
+["BCN","Barcelona","Espanha",41.30,2.08,0.85,1],["CDG","Paris","França",49.01,2.55,1.0,1],["LHR","Londres","Reino Unido",51.47,-0.45,1.1,1],
+["FCO","Roma","Itália",41.80,12.25,0.9,1],["MXP","Milão","Itália",45.63,8.72,0.9,1],["FRA","Frankfurt","Alemanha",50.03,8.57,1.05,1],
+["AMS","Amsterdã","Países Baixos",52.31,4.76,1.0,1],["ZRH","Zurique","Suíça",47.46,8.55,1.2,1],["IST","Istambul","Turquia",41.26,28.74,0.8,1],
+["ATH","Atenas","Grécia",37.94,23.94,0.85,0],["DXB","Dubai","Emirados Árabes",25.25,55.36,0.9,1],["DOH","Doha","Catar",25.27,51.61,0.9,1],
+["ADD","Adis Abeba","Etiópia",8.98,38.80,0.8,1],["JNB","Joanesburgo","África do Sul",-26.14,28.24,0.95,1],["CPT","Cidade do Cabo","África do Sul",-33.97,18.60,0.95,0],
+["CMN","Casablanca","Marrocos",33.37,-7.59,0.85,1],["LAD","Luanda","Angola",-8.86,13.23,1.1,0],["CAI","Cairo","Egito",30.12,31.41,0.85,0],
+["DEL","Délhi","Índia",28.56,77.10,0.8,1],["BKK","Bangkok","Tailândia",13.69,100.75,0.8,1],["SIN","Singapura","Singapura",1.36,103.99,0.95,1],
+["HND","Tóquio","Japão",35.55,139.78,1.05,1],["ICN","Seul","Coreia do Sul",37.46,126.44,0.95,1],["PEK","Pequim","China",40.08,116.58,0.9,1],
+["SYD","Sydney","Austrália",-33.94,151.18,1.05,1]
+];
+const M={};A.forEach(a=>M[a[0]]={c:a[0],cid:a[1],p:a[2],lat:a[3],lon:a[4],ci:a[5],hub:a[6]});
+const codes=Object.keys(M);
+
+const rad=x=>x*Math.PI/180;
+function dist(a,b){const R=6371,dl=rad(b.lat-a.lat),dn=rad(b.lon-a.lon);
+  const h=Math.sin(dl/2)**2+Math.cos(rad(a.lat))*Math.cos(rad(b.lat))*Math.sin(dn/2)**2;return 2*R*Math.asin(Math.sqrt(h));}
+function hash(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h;}
+function ruido(s){return 0.92+(hash(s)%17)/100;} // 0.92 a 1.08 (estavel)
+function precoPerna(a,b){const d=dist(a,b);const base=180+0.48*Math.pow(d,0.92);return base*((a.ci+b.ci)/2)*ruido(a.c+b.c);}
+function existeDireto(a,b){const d=dist(a,b);return d<2500||(a.hub&&b.hub&&d<14500);}
+function horasPerna(a,b){return dist(a,b)/820+0.7;}
+function layover(a,b,c){return 1.5+(hash(a+b+c)%45)/10;} // 1,5h a 6h
+
+function montar(o,d,maxC){
+  const O=M[o],D=M[d],direta=dist(O,D),rs=[];
+  if(existeDireto(O,D)){
+    rs.push({path:[o,d],preco:precoPerna(O,D),horas:horasPerna(O,D),esc:0,km:direta,direto:true});
+  }else if(maxC===0){return rs;}
+  if(maxC>=1){
+    codes.forEach(x=>{ if(x===o||x===d)return; const X=M[x];
+      if(!X.hub&&dist(O,X)+dist(X,D)>direta*1.15)return;
+      const km=dist(O,X)+dist(X,D); if(km>direta*1.7+800)return;
+      if(!existeDireto(O,X)||!existeDireto(X,D))return;
+      const p=(precoPerna(O,X)+precoPerna(X,D))*0.82;
+      const h=horasPerna(O,X)+horasPerna(X,D)+layover(o,x,d);
+      rs.push({path:[o,x,d],preco:p,horas:h,esc:1,km});
+    });
+  }
+  if(maxC>=2){
+    const hubs=codes.filter(c=>M[c].hub&&c!==o&&c!==d);
+    hubs.forEach(x=>hubs.forEach(y=>{ if(x===y)return;
+      const km=dist(O,M[x])+dist(M[x],M[y])+dist(M[y],D); if(km>direta*1.45+800)return;
+      if(!existeDireto(O,M[x])||!existeDireto(M[x],M[y])||!existeDireto(M[y],D))return;
+      const p=(precoPerna(O,M[x])+precoPerna(M[x],M[y])+precoPerna(M[y],D))*0.72;
+      const h=horasPerna(O,M[x])+horasPerna(M[x],M[y])+horasPerna(M[y],D)+layover(o,x,y)+layover(x,y,d);
+      rs.push({path:[o,x,y,d],preco:p,horas:h,esc:2,km});
+    }));
+  }
+  return rs;
+}
+
+const fmtR=v=>v.toLocaleString("pt-BR",{style:"currency",currency:"BRL",maximumFractionDigits:0});
+const fmtH=h=>{const t=Math.round(h*60);return Math.floor(t/60)+"h"+String(t%60).padStart(2,"0")};
+const bandeira=p=>p;
+
+function links(o,d,ida,volta,pax){
+  const i=ida,v=volta,s=x=>x.slice(2).replace(/-/g,"");
+  const g="https://www.google.com/travel/flights?q="+encodeURIComponent(`Voos de ${o} para ${d} em ${i}`+(v?` retornando ${v}`:""))+"&curr=BRL&hl=pt-BR";
+  const sk=`https://www.skyscanner.com.br/transporte/passagens-aereas/${o.toLowerCase()}/${d.toLowerCase()}/${s(i)}/${v?s(v)+"/":""}?adultsv2=${pax}`;
+  const ky=`https://www.kayak.com.br/flights/${o}-${d}/${i}${v?"/"+v:""}/${pax}adults`;
+  return `<a target="_blank" rel="noopener" href="${g}">Google Flights</a><a target="_blank" rel="noopener" href="${sk}">Skyscanner</a><a target="_blank" rel="noopener" href="${ky}">Kayak</a>`;
+}
+
+function opts(sel,def){sel.innerHTML=A.map(a=>`<option value="${a[0]}">${a[1]} (${a[0]}) – ${a[2]}</option>`).join("");sel.value=def;}
+opts(orig,"GRU");opts(dest,"LIS");
+const hoje=new Date();hoje.setDate(hoje.getDate()+45);ida.value=hoje.toISOString().slice(0,10);ida.min=new Date().toISOString().slice(0,10);
+
+f.addEventListener("submit",e=>{
+  e.preventDefault();
+  const o=orig.value,d=dest.value;
+  if(o===d){res.innerHTML='<div class="card">Escolha origem e destino diferentes.</div>';return;}
+  const pax=Math.max(1,+document.getElementById("pax").value||1);
+  let rs=montar(o,d,+max.value);
+  const key=ord.value;
+  rs.sort((a,b)=>key==="preco"?a.preco-b.preco:key==="tempo"?a.horas-b.horas:(a.esc-b.esc)||(a.preco-b.preco));
+  // garantir diversidade: limitar a 14
+  rs=rs.slice(0,14);
+  if(!rs.length){res.innerHTML='<div class="card">Nenhuma rota encontrada com esses filtros. Aumente o número de conexões.</div>';return;}
+  const menorPreco=Math.min(...rs.map(r=>r.preco)),menorTempo=Math.min(...rs.map(r=>r.horas));
+  const paisO=M[o].p,paisD=M[d].p;
+  res.innerHTML=`<h3>${rs.length} opções para ${M[o].cid} → ${M[d].cid}</h3>`+rs.map(r=>{
+    const nomes=r.path.map(c=>`<b>${c}</b>`).join('<span class="seta">→</span>');
+    const inter=r.path.slice(1,-1).map(c=>M[c]);
+    const paisesConex=[...new Set(inter.map(x=>x.p))];
+    const terceiros=paisesConex.filter(p=>p!==paisO&&p!==paisD);
+    const tags=[];
+    if(r.preco===menorPreco)tags.push('<span class="tag t-verde">Mais barata (est.)</span>');
+    if(r.horas===menorTempo)tags.push('<span class="tag t-azul">Mais rápida</span>');
+    if(r.esc===0)tags.push('<span class="tag">Direto</span>');
+    else tags.push(`<span class="tag t-lar">${r.esc} conexão${r.esc>1?"ões":""}</span>`);
+    if(terceiros.length)tags.push(`<span class="tag t-roxo">Conexão em outro país: ${terceiros.join(", ")}</span>`);
+    const detalhe=r.path.map(c=>`${M[c].cid} (${M[c].p})`).join(" → ");
+    const total=r.preco*pax;
+    return `<div class="card rota ${r.preco===menorPreco?"melhor":terceiros.length?"intl":""}">
+      <div>
+        <div>${tags.join("")}</div>
+        <div class="trajeto" style="margin-top:6px">${nomes}</div>
+        <div class="meta"><span>⏱ ~${fmtH(r.horas)}</span><span>🛣 ~${Math.round(r.km).toLocaleString("pt-BR")} km</span>
+          ${r.esc?`<span>🔁 Escala em: ${inter.map(x=>x.cid).join(" e ")}</span>`:""}</div>
+        <div class="pernas">${detalhe}</div>
+        <div class="links">${links(o,d,ida.value,volta.value,pax)}</div>
+      </div>
+      <div class="preco"><div class="v">${fmtR(r.preco)}</div><small>por pessoa (estimado)</small>${pax>1?`<small>Total ${pax}: ${fmtR(total)}</small>`:""}</div>
+    </div>`;
+  }).join("");
+  window.scrollTo({top:res.offsetTop-20,behavior:"smooth"});
+});
+</script>
+</body>
+</html>
